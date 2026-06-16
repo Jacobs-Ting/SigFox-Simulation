@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sigfox LPWAN System Simulator</title>
+  <style>
+    :root {
+      --bg: #070a11;
+      --panel: #111827;
+      --panel-2: #172033;
+      --line: rgba(137, 180, 250, 0.16);
+      --text: #dce7f7;
+      --muted: #8390aa;
+      --cyan: #89b4fa;
+      --cyan-hot: #b8d6ff;
+      --blue: #4ea1ff;
+      --green: #5ff6a1;
+      --red: #ff646b;
+      --orange: #ff9f43;
+      --amber: #ffd166;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 15%, rgba(78, 161, 255, 0.14), transparent 32%),
+        radial-gradient(circle at 78% 86%, rgba(95, 246, 161, 0.08), transparent 30%),
+        linear-gradient(180deg, #070a11 0%, #0b101a 100%);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .shell {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 66px;
+      padding: 12px 16px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(20, 29, 46, 0.97), rgba(9, 14, 23, 0.97));
+      box-shadow: 0 18px 62px rgba(0, 0, 0, 0.28);
+    }
+
+    .brand {
+      min-width: 260px;
+    }
+
+    .eyebrow {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    .title {
+      color: #f0f6ff;
+      font-size: 19px;
+      font-weight: 780;
+      line-height: 1.24;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .tab {
+      width: auto;
+      min-height: 38px;
+      padding: 0 14px;
+      border: 1px solid rgba(137, 180, 250, 0.2);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.035);
+      color: #cbd8ef;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      border-color: rgba(137, 180, 250, 0.7);
+      background: linear-gradient(180deg, rgba(42, 94, 150, 0.9), rgba(21, 58, 102, 0.9));
+      color: #f2f7ff;
+      box-shadow: 0 0 28px rgba(78, 161, 255, 0.12);
+    }
+
+    .module {
+      display: none;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .module.active {
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr) 360px;
+      gap: 14px;
+    }
+
+    .panel {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(20, 29, 46, 0.97), rgba(9, 14, 23, 0.97));
+      box-shadow: 0 18px 62px rgba(0, 0, 0, 0.34);
+    }
+
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 18px;
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .section-title {
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(137, 180, 250, 0.12);
+      color: #cbd8ef;
+      font-size: 13px;
+      font-weight: 760;
+    }
+
+    button.action {
+      width: 100%;
+      min-height: 46px;
+      border: 1px solid rgba(137, 180, 250, 0.45);
+      border-radius: 7px;
+      background: linear-gradient(180deg, #1a263a, #121a28);
+      color: #f2f7ff;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 130ms ease, border-color 130ms ease, box-shadow 130ms ease;
+    }
+
+    button.action:hover, .tab:hover {
+      transform: translateY(-1px);
+      border-color: rgba(184, 214, 255, 0.82);
+      box-shadow: 0 0 30px rgba(78, 161, 255, 0.14);
+    }
+
+    button.action:active, .tab:active { transform: translateY(0); }
+
+    .primary { background: linear-gradient(180deg, #2a5e96, #153a66) !important; }
+    .danger { background: linear-gradient(180deg, #4a2025, #211217) !important; border-color: rgba(255, 100, 107, 0.38) !important; }
+    .warning { background: linear-gradient(180deg, #4a3219, #211811) !important; border-color: rgba(255, 159, 67, 0.38) !important; }
+
+    .stage {
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .stage-header {
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 0 18px;
+      border-bottom: 1px solid rgba(137, 180, 250, 0.12);
+      background: rgba(7, 10, 17, 0.6);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+
+    .swatch {
+      width: 20px;
+      height: 3px;
+      border-radius: 99px;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+    }
+
+    .swatch.green { background: var(--green); box-shadow: 0 0 12px var(--green); }
+    .swatch.red { background: var(--red); box-shadow: 0 0 12px var(--red); }
+    .swatch.orange { background: var(--orange); box-shadow: 0 0 12px var(--orange); }
+
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #050812;
+    }
+
+    .axis-label, .time-label {
+      position: absolute;
+      color: rgba(216, 226, 242, 0.76);
+      font-size: 12px;
+      pointer-events: none;
+      text-shadow: 0 0 10px rgba(0, 0, 0, 0.85);
+    }
+
+    .axis-label { left: 14px; }
+    .axis-top { top: 14px; }
+    .axis-mid { top: 50%; transform: translateY(-50%); }
+    .axis-bottom { bottom: 14px; }
+    .time-label { right: 16px; bottom: 12px; }
+
+    .readout, .mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: auto;
+    }
+
+    .metric, .mini, .status-card, .metric-card, .control {
+      border: 1px solid rgba(255, 255, 255, 0.075);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .metric, .mini { padding: 10px; }
+    .metric .label, .mini span {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .metric .value, .mini strong {
+      color: #f2f7ff;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .status-card, .metric-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    .card-title, .metric-label {
+      color: #cbd8ef;
+      font-size: 13px;
+      font-weight: 760;
+      line-height: 1.4;
+    }
+
+    .replica-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .replica {
+      display: grid;
+      grid-template-columns: 82px 1fr;
+      gap: 10px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .bar {
+      height: 8px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--cyan-hot));
+      box-shadow: 0 0 18px rgba(137, 180, 250, 0.8);
+      transition: width 120ms linear, background 120ms linear;
+    }
+
+    .replica.hit .bar-fill { background: linear-gradient(90deg, #5b3034, var(--red)); box-shadow: 0 0 16px rgba(255, 100, 107, 0.65); }
+    .replica.clean.done .bar-fill { background: linear-gradient(90deg, #34d986, var(--green)); box-shadow: 0 0 16px rgba(95, 246, 161, 0.65); }
+
+    .decode-result {
+      min-height: 108px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--muted);
+      font-size: 30px;
+      font-weight: 850;
+      text-align: center;
+    }
+
+    .decode-result.success {
+      color: var(--green);
+      border-color: rgba(95, 246, 161, 0.35);
+      background: rgba(95, 246, 161, 0.07);
+      box-shadow: inset 0 0 30px rgba(95, 246, 161, 0.08), 0 0 34px rgba(95, 246, 161, 0.08);
+    }
+
+    .decode-result.failed {
+      color: var(--red);
+      border-color: rgba(255, 100, 107, 0.35);
+      background: rgba(255, 100, 107, 0.07);
+      box-shadow: inset 0 0 30px rgba(255, 100, 107, 0.08), 0 0 34px rgba(255, 100, 107, 0.08);
+    }
+
+    .control {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    label {
+      color: #cbd8ef;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .value-pill {
+      min-width: 64px;
+      padding: 4px 8px;
+      border: 1px solid rgba(137, 180, 250, 0.22);
+      border-radius: 7px;
+      background: rgba(137, 180, 250, 0.08);
+      color: #eff6ff;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .formula {
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .metric-value {
+      color: #f2f7ff;
+      font-size: 28px;
+      font-weight: 860;
+      line-height: 1;
+    }
+
+    .metric-card.hero {
+      min-height: 148px;
+      justify-content: center;
+      border-color: rgba(137, 180, 250, 0.18);
+      background: linear-gradient(180deg, rgba(137, 180, 250, 0.08), rgba(255, 255, 255, 0.025));
+    }
+
+    .metric-card.hero .metric-value { font-size: 52px; }
+    .metric-value.good { color: var(--green); text-shadow: 0 0 26px rgba(95, 246, 161, 0.34); }
+    .metric-value.bad { color: var(--red); text-shadow: 0 0 24px rgba(255, 100, 107, 0.32); }
+
+    .event-log {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 164px;
+      overflow: hidden;
+    }
+
+    .event {
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      gap: 8px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .event strong { color: #e9f1ff; font-size: 12px; }
+    .ok { color: var(--green); }
+    .fail { color: var(--red); }
+
+    .note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 1180px) {
+      body { overflow: auto; }
+      .shell { height: auto; min-height: 100vh; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .tabs { flex-wrap: wrap; }
+      .module.active { grid-template-columns: 1fr; }
+      .stage { min-height: 620px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="eyebrow">LPWAN System Simulator</div>
+        <h1 class="title">Sigfox 技術模擬器</h1>
+      </div>
+      <nav class="tabs" aria-label="Sigfox modules">
+        <button class="tab active" data-tab="unb">模組 1: UNB 時頻與盲目多樣性</button>
+        <button class="tab" data-tab="spatial">模組 2: 空間多樣性與協同接收</button>
+      </nav>
+    </header>
+
+    <section class="module active" id="module-unb">
+      <aside class="panel side">
+        <div class="section">
+          <div>
+            <div class="eyebrow">Module 1</div>
+            <h2 class="title">UNB 時頻與盲目多樣性模擬器</h2>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3 class="section-title">發送控制</h3>
+          <button class="action primary" id="triggerTx">觸發設備發送 (Trigger Tx)</button>
+        </div>
+
+        <div class="section">
+          <h3 class="section-title">環境干擾注入 (Interference Injection)</h3>
+          <button class="action danger" id="cwJammer">注入窄頻干擾 (CW Jammer)</button>
+          <button class="action warning" id="wideBurst">注入寬頻突發雜訊 (Wideband Burst)</button>
+        </div>
+
+        <div class="readout">
+          <div class="metric"><span class="label">Macro Band</span><span class="value">192 kHz</span></div>
+          <div class="metric"><span class="label">UNB Width</span><span class="value">100 Hz</span></div>
+          <div class="metric"><span class="label">Window</span><span class="value">15 s</span></div>
+          <div class="metric"><span class="label">Replicas</span><span class="value">3</span></div>
+        </div>
+      </aside>
+
+      <section class="panel stage">
+        <header class="stage-header">
+          <div>
+            <div class="eyebrow">Macroscopic Spectrogram Canvas</div>
+            <h2 class="title">192 kHz Time-Frequency Waterfall</h2>
+          </div>
+          <div class="legend">
+            <div class="legend-item"><span class="swatch"></span>Sigfox UNB</div>
+            <div class="legend-item"><span class="swatch red"></span>CW Jammer</div>
+            <div class="legend-item"><span class="swatch orange"></span>Wideband Burst</div>
+          </div>
+        </header>
+        <div class="canvas-wrap">
+          <canvas id="spectrogram"></canvas>
+          <div class="axis-label axis-top">+96 kHz</div>
+          <div class="axis-label axis-mid">0 kHz</div>
+          <div class="axis-label axis-bottom">-96 kHz</div>
+          <div class="time-label">Time -> live 15 s window</div>
+        </div>
+      </section>
+
+      <aside class="panel side">
+        <div class="section">
+          <h3 class="section-title">即時解碼狀態區 (Decoding Status Panel)</h3>
+          <div class="status-card">
+            <h3 class="card-title">目前發送封包 (Current Tx)</h3>
+            <div class="replica-list">
+              <div class="replica" id="replica1"><span>Replica 1/3</span><div class="bar"><div class="bar-fill"></div></div></div>
+              <div class="replica" id="replica2"><span>Replica 2/3</span><div class="bar"><div class="bar-fill"></div></div></div>
+              <div class="replica" id="replica3"><span>Replica 3/3</span><div class="bar"><div class="bar-fill"></div></div></div>
+            </div>
+          </div>
+          <div class="status-card">
+            <h3 class="card-title">雲端解碼結果 (Cloud Decode Status)</h3>
+            <div class="decode-result" id="decodeResult">WAITING</div>
+            <p class="note">判定規則：3 次隨機時頻重複發送中，只要至少 1 次未與干擾碰撞，即可由雲端成功解碼。</p>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="module" id="module-spatial">
+      <aside class="panel side">
+        <div class="section">
+          <div>
+            <div class="eyebrow">Module 2</div>
+            <h2 class="title">空間多樣性與協同接收模擬器</h2>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3 class="section-title">控制面板區 (Control Panel)</h3>
+          <div class="control">
+            <div class="control-row">
+              <label for="stationSlider">覆蓋基地台數量<br>Number of Base Stations, N</label>
+              <div class="value-pill" id="stationValue">4</div>
+            </div>
+            <input id="stationSlider" type="range" min="1" max="10" step="1" value="4" />
+          </div>
+          <div class="control">
+            <div class="control-row">
+              <label for="prxSlider">單次發射的單點接收成功率<br>Single Link Success Rate, Prx</label>
+              <div class="value-pill" id="prxValue">20%</div>
+            </div>
+            <input id="prxSlider" type="range" min="5" max="90" step="1" value="20" />
+          </div>
+          <button class="action primary" id="simulateBtn">模擬發送 (Simulate Transmission)</button>
+        </div>
+
+        <div class="mini-grid">
+          <div class="mini"><span>Blind Broadcast</span><strong>3 Replicas</strong></div>
+          <div class="mini"><span>Topology</span><strong>Star Uplink</strong></div>
+          <div class="mini"><span>Diversity</span><strong>Spatial</strong></div>
+          <div class="mini"><span>Decision</span><strong>Cloud Vote</strong></div>
+        </div>
+      </aside>
+
+      <section class="panel stage">
+        <header class="stage-header">
+          <div>
+            <div class="eyebrow">Topology & Cloud Canvas</div>
+            <h2 class="title">Cooperative Reception Field</h2>
+          </div>
+          <div class="legend">
+            <div class="legend-item"><span class="swatch"></span>Replicas</div>
+            <div class="legend-item"><span class="swatch green"></span>Received</div>
+            <div class="legend-item"><span class="swatch red"></span>Missed</div>
+          </div>
+        </header>
+        <div class="canvas-wrap">
+          <canvas id="topologyCanvas"></canvas>
+        </div>
+      </section>
+
+      <aside class="panel side">
+        <div class="section">
+          <h3 class="section-title">機率數學分析區 (Probability Metrics)</h3>
+          <div class="metric-card">
+            <div class="metric-label">單一基地台接收成功率 (經 3 次重複後)</div>
+            <div class="formula">1 - (1 - Prx)^3</div>
+            <div class="metric-value" id="singleStationMetric">48.80%</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">所有基地台皆漏接的機率</div>
+            <div class="formula">((1 - Prx)^3)^N</div>
+            <div class="metric-value" id="allMissMetric">6.87%</div>
+          </div>
+          <div class="metric-card hero">
+            <div class="metric-label">Sigfox Cloud 系統總成功率</div>
+            <div class="formula">1 - ((1 - Prx)^3)^N</div>
+            <div class="metric-value good" id="cloudMetric">93.13%</div>
+          </div>
+        </div>
+        <div class="section">
+          <h3 class="section-title">接收事件 (Reception Events)</h3>
+          <div class="event-log" id="eventLog">
+            <p class="note">按下模擬發送後，每座基地台會對 3 次 Replica 各抽樣一次，任一成功即回傳雲端。</p>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const tabs = document.querySelectorAll(".tab");
+    const modules = {
+      unb: document.getElementById("module-unb"),
+      spatial: document.getElementById("module-spatial")
+    };
+
+    let activeTab = "unb";
+
+    tabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        activeTab = tab.dataset.tab;
+        tabs.forEach(item => item.classList.toggle("active", item === tab));
+        Object.entries(modules).forEach(([name, el]) => el.classList.toggle("active", name === activeTab));
+        resizeAllCanvas();
+      });
+    });
+
+    function rand(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace("#", "");
+      const value = parseInt(clean, 16);
+      const r = (value >> 16) & 255;
+      const g = (value >> 8) & 255;
+      const b = value & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function fitCanvas(canvas, state) {
+      const rect = canvas.getBoundingClientRect();
+      state.dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      state.width = Math.max(1, rect.width);
+      state.height = Math.max(1, rect.height);
+      canvas.width = Math.floor(state.width * state.dpr);
+      canvas.height = Math.floor(state.height * state.dpr);
+      state.ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    }
+
+    const unb = {
+      canvas: document.getElementById("spectrogram"),
+      ctx: document.getElementById("spectrogram").getContext("2d"),
+      width: 1,
+      height: 1,
+      dpr: 1,
+      startEpoch: performance.now() / 1000,
+      txGroups: [],
+      cwJammers: [],
+      bursts: [],
+      BAND_HZ: 192000,
+      UNB_WIDTH_HZ: 100,
+      TX_DURATION: 2,
+      WINDOW_SECONDS: 15,
+      CW_WIDTH_HZ: 450,
+      BURST_BANDWIDTH_HZ: 20000,
+      BURST_DURATION: 1
+    };
+
+    unb.HALF_BAND_HZ = unb.BAND_HZ / 2;
+    unb.replicaEls = [
+      document.getElementById("replica1"),
+      document.getElementById("replica2"),
+      document.getElementById("replica3")
+    ];
+    unb.decodeResult = document.getElementById("decodeResult");
+
+    function unbNow() {
+      return performance.now() / 1000 - unb.startEpoch;
+    }
+
+    function unbFrequencyToY(freqHz) {
+      const normalized = (unb.HALF_BAND_HZ - freqHz) / unb.BAND_HZ;
+      return normalized * unb.height;
+    }
+
+    function unbTimeToX(timeSec, tNow) {
+      return unb.width - (tNow - timeSec) / unb.WINDOW_SECONDS * unb.width;
+    }
+
+    function chooseReplicaFrequencies() {
+      const freqs = [];
+      while (freqs.length < 3) {
+        const candidate = rand(-unb.HALF_BAND_HZ + 4000, unb.HALF_BAND_HZ - 4000);
+        if (freqs.every(f => Math.abs(f - candidate) > 28000)) freqs.push(candidate);
+      }
+      return freqs;
+    }
+
+    function resetUnbReplicaPanel() {
+      unb.replicaEls.forEach(el => {
+        el.className = "replica";
+        el.querySelector(".bar-fill").style.width = "0%";
+      });
+    }
+
+    function createUnbReplica(index, start, freqHz) {
+      return { index, start, end: start + unb.TX_DURATION, freqHz, bandwidthHz: unb.UNB_WIDTH_HZ, collided: false, done: false };
+    }
+
+    function triggerTransmission() {
+      const t0 = unbNow() + 0.3;
+      const freqs = chooseReplicaFrequencies();
+      const gap1 = rand(0.5, 2);
+      const gap2 = rand(0.5, 2);
+      const replicas = [
+        createUnbReplica(1, t0, freqs[0]),
+        createUnbReplica(2, t0 + unb.TX_DURATION + gap1, freqs[1]),
+        createUnbReplica(3, t0 + unb.TX_DURATION + gap1 + unb.TX_DURATION + gap2, freqs[2])
+      ];
+      unb.txGroups.push({ replicas, finalized: false });
+      unb.decodeResult.textContent = "RECEIVING";
+      unb.decodeResult.className = "decode-result";
+      resetUnbReplicaPanel();
+    }
+
+    function injectCWJammer() {
+      unb.cwJammers.push({
+        freqHz: rand(-unb.HALF_BAND_HZ + 3000, unb.HALF_BAND_HZ - 3000),
+        widthHz: unb.CW_WIDTH_HZ,
+        createdAt: unbNow(),
+        life: 18
+      });
+    }
+
+    function injectWidebandBurst() {
+      const t = unbNow() + rand(0.2, 2.3);
+      const half = unb.BURST_BANDWIDTH_HZ / 2;
+      const lowHz = rand(-unb.HALF_BAND_HZ + half, unb.HALF_BAND_HZ - half) - half;
+      unb.bursts.push({ start: t, end: t + unb.BURST_DURATION, lowHz, highHz: lowHz + unb.BURST_BANDWIDTH_HZ, createdAt: t });
+    }
+
+    function checkUnbCollision(replica) {
+      for (const jammer of unb.cwJammers) {
+        const freqOverlap = Math.abs(replica.freqHz - jammer.freqHz) <= (replica.bandwidthHz / 2 + jammer.widthHz / 2);
+        if (freqOverlap) return true;
+      }
+      for (const burst of unb.bursts) {
+        const timeOverlap = replica.start < burst.end && replica.end > burst.start;
+        const freqOverlap = replica.freqHz + replica.bandwidthHz / 2 >= burst.lowHz && replica.freqHz - replica.bandwidthHz / 2 <= burst.highHz;
+        if (timeOverlap && freqOverlap) return true;
+      }
+      return false;
+    }
+
+    function updateUnbPhysics(tNow) {
+      for (const group of unb.txGroups) {
+        for (const replica of group.replicas) {
+          if (tNow >= replica.start && tNow <= replica.end) replica.collided = replica.collided || checkUnbCollision(replica);
+          if (tNow > replica.end) replica.done = true;
+        }
+        if (!group.finalized && group.replicas.every(replica => replica.done)) {
+          group.finalized = true;
+          const success = group.replicas.some(replica => !replica.collided);
+          unb.decodeResult.textContent = success ? "成功 (Success)" : "失敗 (Failed)";
+          unb.decodeResult.className = `decode-result ${success ? "success" : "failed"}`;
+        }
+      }
+      while (unb.txGroups.length && unb.txGroups[0].replicas[2].end < tNow - unb.WINDOW_SECONDS - 2) unb.txGroups.shift();
+      for (let i = unb.cwJammers.length - 1; i >= 0; i--) if (unb.cwJammers[i].createdAt + unb.cwJammers[i].life < tNow) unb.cwJammers.splice(i, 1);
+      for (let i = unb.bursts.length - 1; i >= 0; i--) if (unb.bursts[i].end < tNow - unb.WINDOW_SECONDS - 1) unb.bursts.splice(i, 1);
+      updateUnbReplicaPanel(tNow);
+    }
+
+    function updateUnbReplicaPanel(tNow) {
+      const activeGroup = unb.txGroups[unb.txGroups.length - 1];
+      if (!activeGroup) return;
+      activeGroup.replicas.forEach((replica, index) => {
+        const el = unb.replicaEls[index];
+        const fill = el.querySelector(".bar-fill");
+        const progress = clamp((tNow - replica.start) / unb.TX_DURATION, 0, 1);
+        fill.style.width = `${progress * 100}%`;
+        el.className = "replica";
+        if (replica.collided) el.classList.add("hit");
+        else if (replica.done) el.classList.add("clean", "done");
+      });
+    }
+
+    function drawUnbBackground(tNow) {
+      const ctx = unb.ctx;
+      ctx.fillStyle = "#050812";
+      ctx.fillRect(0, 0, unb.width, unb.height);
+      const scan = ctx.createLinearGradient(0, 0, 0, unb.height);
+      scan.addColorStop(0, "rgba(137, 180, 250, 0.08)");
+      scan.addColorStop(0.5, "rgba(95, 246, 161, 0.025)");
+      scan.addColorStop(1, "rgba(137, 180, 250, 0.06)");
+      ctx.fillStyle = scan;
+      ctx.fillRect(0, 0, unb.width, unb.height);
+      const minorY = unb.height / 32;
+      const majorY = unb.height / 8;
+      const xStep = unb.width / unb.WINDOW_SECONDS;
+      const scroll = (tNow % 1) * xStep;
+      ctx.lineWidth = 1;
+      for (let y = 0; y <= unb.height; y += minorY) {
+        ctx.strokeStyle = "rgba(137, 180, 250, 0.045)";
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(unb.width, y); ctx.stroke();
+      }
+      for (let y = 0; y <= unb.height; y += majorY) {
+        ctx.strokeStyle = "rgba(137, 180, 250, 0.13)";
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(unb.width, y); ctx.stroke();
+      }
+      for (let x = unb.width - scroll; x >= 0; x -= xStep) {
+        ctx.strokeStyle = "rgba(137, 180, 250, 0.12)";
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, unb.height); ctx.stroke();
+      }
+      const centerY = unbFrequencyToY(0);
+      ctx.strokeStyle = "rgba(216, 226, 242, 0.28)";
+      ctx.setLineDash([6, 8]);
+      ctx.beginPath(); ctx.moveTo(0, centerY); ctx.lineTo(unb.width, centerY); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function drawUnbJammers(tNow) {
+      const ctx = unb.ctx;
+      for (const burst of unb.bursts) {
+        const x1 = unbTimeToX(burst.start, tNow);
+        const x2 = unbTimeToX(burst.end, tNow);
+        const y1 = unbFrequencyToY(burst.highHz);
+        const y2 = unbFrequencyToY(burst.lowHz);
+        if (x2 < 0 || x1 > unb.width) continue;
+        ctx.save();
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = "rgba(255, 100, 107, 0.22)";
+        ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+        ctx.strokeStyle = "rgba(255, 159, 67, 0.82)";
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+        ctx.restore();
+      }
+      for (const jammer of unb.cwJammers) {
+        const y = unbFrequencyToY(jammer.freqHz);
+        const alpha = clamp(1 - (tNow - jammer.createdAt) / jammer.life, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.shadowColor = "#ff646b";
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = "rgba(255, 100, 107, 0.92)";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(unb.width, y); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawUnbReplica(replica, tNow) {
+      const ctx = unb.ctx;
+      const x1 = unbTimeToX(replica.start, tNow);
+      const x2 = unbTimeToX(replica.end, tNow);
+      const y = unbFrequencyToY(replica.freqHz);
+      if (x2 < 0 || x1 > unb.width) return;
+      const visibleX1 = Math.max(0, x1);
+      const visibleX2 = Math.min(unb.width, x2);
+      const active = tNow >= replica.start && tNow <= replica.end;
+      const blink = active && replica.collided ? Math.sin(tNow * 28) > 0 : false;
+      ctx.save();
+      if (replica.collided) {
+        ctx.strokeStyle = blink ? "rgba(255, 100, 107, 0.98)" : "rgba(90, 98, 115, 0.8)";
+        ctx.shadowColor = blink ? "#ff646b" : "#5a6273";
+        ctx.shadowBlur = blink ? 18 : 5;
+      } else {
+        ctx.strokeStyle = "#89b4fa";
+        ctx.shadowColor = "#89b4fa";
+        ctx.shadowBlur = 20;
+      }
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(visibleX1, y); ctx.lineTo(visibleX2, y); ctx.stroke();
+      if (active && !replica.collided) {
+        const headX = unbTimeToX(Math.min(tNow, replica.end), tNow);
+        ctx.fillStyle = "#b8d6ff";
+        ctx.beginPath(); ctx.arc(headX, y, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawUnb() {
+      const tNow = unbNow();
+      updateUnbPhysics(tNow);
+      drawUnbBackground(tNow);
+      drawUnbJammers(tNow);
+      for (const group of unb.txGroups) for (const replica of group.replicas) drawUnbReplica(replica, tNow);
+    }
+
+    document.getElementById("triggerTx").addEventListener("click", triggerTransmission);
+    document.getElementById("cwJammer").addEventListener("click", injectCWJammer);
+    document.getElementById("wideBurst").addEventListener("click", injectWidebandBurst);
+
+    const spatial = {
+      canvas: document.getElementById("topologyCanvas"),
+      ctx: document.getElementById("topologyCanvas").getContext("2d"),
+      width: 1,
+      height: 1,
+      dpr: 1,
+      stations: [],
+      node: { x: 0, y: 0 },
+      cloud: { x: 0, y: 0, w: 220, h: 84 },
+      simulation: null,
+      elapsed: 0,
+      lastTimestamp: performance.now(),
+      REPLICAS: 3,
+      REPLICA_DELAY: 0.62,
+      WAVE_SPEED: 620
+    };
+
+    const stationSlider = document.getElementById("stationSlider");
+    const prxSlider = document.getElementById("prxSlider");
+    const stationValue = document.getElementById("stationValue");
+    const prxValue = document.getElementById("prxValue");
+    const singleStationMetric = document.getElementById("singleStationMetric");
+    const allMissMetric = document.getElementById("allMissMetric");
+    const cloudMetric = document.getElementById("cloudMetric");
+    const eventLog = document.getElementById("eventLog");
+
+    function percent(value, digits = 2) {
+      return `${(value * 100).toFixed(digits)}%`;
+    }
+
+    function getSpatialInputs() {
+      return { stationCount: Number(stationSlider.value), prx: Number(prxSlider.value) / 100 };
+    }
+
+    function updateSpatialMetrics() {
+      const { stationCount, prx } = getSpatialInputs();
+      stationValue.textContent = String(stationCount);
+      prxValue.textContent = `${Math.round(prx * 100)}%`;
+      const singleStationSuccess = 1 - Math.pow(1 - prx, spatial.REPLICAS);
+      const allMiss = Math.pow(Math.pow(1 - prx, spatial.REPLICAS), stationCount);
+      const cloudSuccess = 1 - allMiss;
+      singleStationMetric.textContent = percent(singleStationSuccess);
+      allMissMetric.textContent = percent(allMiss);
+      cloudMetric.textContent = percent(cloudSuccess);
+      cloudMetric.className = "metric-value";
+      if (cloudSuccess > 0.9) cloudMetric.classList.add("good");
+      else if (cloudSuccess < 0.5) cloudMetric.classList.add("bad");
+    }
+
+    function layoutSpatialTopology() {
+      const { stationCount } = getSpatialInputs();
+      spatial.node = { x: spatial.width * 0.5, y: spatial.height - clamp(spatial.height * 0.13, 72, 112) };
+      spatial.cloud = { x: spatial.width * 0.5, y: clamp(spatial.height * 0.095, 54, 82), w: clamp(spatial.width * 0.28, 170, 260), h: 82 };
+      const cols = Math.min(5, stationCount);
+      const rows = Math.ceil(stationCount / cols);
+      const fieldTop = spatial.cloud.y + spatial.cloud.h * 0.72;
+      const fieldBottom = spatial.node.y - clamp(spatial.height * 0.18, 110, 160);
+      const fieldHeight = Math.max(120, fieldBottom - fieldTop);
+      const fieldLeft = spatial.width * 0.14;
+      const fieldRight = spatial.width * 0.86;
+      spatial.stations = [];
+      for (let i = 0; i < stationCount; i++) {
+        const row = Math.floor(i / cols);
+        const col = i % cols;
+        const itemsInRow = row === rows - 1 ? stationCount - row * cols : cols;
+        const xStep = (fieldRight - fieldLeft) / Math.max(1, itemsInRow - 1);
+        const xBase = itemsInRow === 1 ? spatial.width * 0.5 : fieldLeft + col * xStep;
+        const yStep = fieldHeight / Math.max(1, rows - 1);
+        const yBase = rows === 1 ? fieldTop + fieldHeight * 0.52 : fieldTop + row * yStep;
+        const offset = ((i * 37) % 23 - 11) / 11;
+        spatial.stations.push({
+          id: i + 1,
+          x: clamp(xBase + offset * 18, 64, spatial.width - 64),
+          y: clamp(yBase + Math.sin(i * 1.7) * 16, fieldTop + 38, fieldBottom),
+          status: "idle",
+          trials: [false, false, false],
+          hitReplica: -1,
+          linkProgress: 0,
+          pulse: 0
+        });
+      }
+    }
+
+    function simulateSpatialTransmission() {
+      updateSpatialMetrics();
+      layoutSpatialTopology();
+      const { prx } = getSpatialInputs();
+      const start = spatial.elapsed + 0.16;
+      let anySuccess = false;
+      for (const station of spatial.stations) {
+        station.trials = Array.from({ length: spatial.REPLICAS }, () => Math.random() < prx);
+        station.hitReplica = station.trials.findIndex(Boolean);
+        station.status = "pending";
+        station.linkProgress = 0;
+        station.pulse = 0;
+        if (station.hitReplica >= 0) anySuccess = true;
+      }
+      spatial.simulation = {
+        start,
+        anySuccess,
+        complete: false,
+        cloudActive: false,
+        waves: Array.from({ length: spatial.REPLICAS }, (_, index) => ({ index, start: start + index * spatial.REPLICA_DELAY, color: ["#89b4fa", "#5ff6a1", "#ffd166"][index] }))
+      };
+      updateSpatialEventLog(false);
+    }
+
+    function updateSpatialEventLog(finalized) {
+      if (!spatial.simulation) return;
+      const lines = spatial.stations.map(station => {
+        const status = station.hitReplica >= 0 ? `Replica ${station.hitReplica + 1}` : "all missed";
+        const cls = station.hitReplica >= 0 ? "ok" : "fail";
+        return `<div class="event"><strong>BS-${station.id}</strong><span class="${cls}">${status}</span></div>`;
+      }).join("");
+      const result = finalized
+        ? `<p class="note">${spatial.simulation.anySuccess ? "Cloud 已收到至少一座基地台回傳，Decode Success。" : "所有基地台皆漏接，Decode Failed。"}</p>`
+        : `<p class="note">抽樣完成，等待 3 道 Replica 電波抵達各基地台。</p>`;
+      eventLog.innerHTML = result + lines;
+    }
+
+    function updateSpatialSimulation(dt) {
+      const sim = spatial.simulation;
+      if (!sim) return;
+      let allResolved = true;
+      for (const station of spatial.stations) {
+        const distance = Math.hypot(station.x - spatial.node.x, station.y - spatial.node.y);
+        for (const wave of sim.waves) {
+          const radius = Math.max(0, (spatial.elapsed - wave.start) * spatial.WAVE_SPEED);
+          if (radius >= distance && spatial.elapsed >= wave.start && station.status === "pending" && wave.index === station.hitReplica) {
+            station.status = "success";
+            station.pulse = 1;
+          }
+        }
+        const lastWave = sim.waves[spatial.REPLICAS - 1];
+        const lastRadius = Math.max(0, (spatial.elapsed - lastWave.start) * spatial.WAVE_SPEED);
+        if (station.status === "pending" && lastRadius >= distance && station.hitReplica < 0) {
+          station.status = "miss";
+          station.pulse = 1;
+        }
+        if (station.status === "success") station.linkProgress = clamp(station.linkProgress + dt * 1.65, 0, 1);
+        station.pulse = Math.max(0, station.pulse - dt * 1.8);
+        if (station.status === "pending") allResolved = false;
+      }
+      if (allResolved && !sim.complete) {
+        sim.complete = true;
+        sim.cloudActive = sim.anySuccess;
+        updateSpatialEventLog(true);
+      }
+    }
+
+    function drawSpatialBackground() {
+      const ctx = spatial.ctx;
+      ctx.fillStyle = "#050812";
+      ctx.fillRect(0, 0, spatial.width, spatial.height);
+      const gradient = ctx.createLinearGradient(0, 0, 0, spatial.height);
+      gradient.addColorStop(0, "rgba(137, 180, 250, 0.09)");
+      gradient.addColorStop(0.45, "rgba(78, 161, 255, 0.035)");
+      gradient.addColorStop(1, "rgba(95, 246, 161, 0.045)");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, spatial.width, spatial.height);
+      const grid = 42;
+      const drift = (spatial.elapsed * 18) % grid;
+      ctx.lineWidth = 1;
+      for (let x = -drift; x <= spatial.width; x += grid) {
+        ctx.strokeStyle = "rgba(137, 180, 250, 0.055)";
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, spatial.height); ctx.stroke();
+      }
+      for (let y = drift; y <= spatial.height; y += grid) {
+        ctx.strokeStyle = "rgba(137, 180, 250, 0.052)";
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(spatial.width, y); ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(137, 180, 250, 0.12)";
+      for (const station of spatial.stations) {
+        ctx.beginPath(); ctx.moveTo(spatial.node.x, spatial.node.y); ctx.lineTo(station.x, station.y); ctx.stroke();
+      }
+    }
+
+    function drawSpatialCloud() {
+      const ctx = spatial.ctx;
+      const sim = spatial.simulation;
+      const active = sim && sim.cloudActive;
+      const failed = sim && sim.complete && !sim.anySuccess;
+      const cloud = spatial.cloud;
+      ctx.save();
+      ctx.shadowColor = active ? "#5ff6a1" : failed ? "#ff646b" : "#89b4fa";
+      ctx.shadowBlur = active ? 56 + Math.sin(spatial.elapsed * 8) * 18 : failed ? 24 : 14;
+      ctx.fillStyle = active ? "rgba(95, 246, 161, 0.22)" : failed ? "rgba(255, 100, 107, 0.12)" : "rgba(220, 232, 255, 0.12)";
+      ctx.strokeStyle = active ? "rgba(95, 246, 161, 0.9)" : failed ? "rgba(255, 100, 107, 0.72)" : "rgba(220, 232, 255, 0.56)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cloud.x - cloud.w * 0.25, cloud.y + 12, cloud.h * 0.26, Math.PI * 0.9, Math.PI * 1.95);
+      ctx.arc(cloud.x - cloud.w * 0.07, cloud.y - 4, cloud.h * 0.34, Math.PI * 1.15, Math.PI * 2.1);
+      ctx.arc(cloud.x + cloud.w * 0.16, cloud.y - 2, cloud.h * 0.31, Math.PI * 1.05, Math.PI * 2.12);
+      ctx.arc(cloud.x + cloud.w * 0.31, cloud.y + 17, cloud.h * 0.23, Math.PI * 1.35, Math.PI * 0.22);
+      ctx.lineTo(cloud.x + cloud.w * 0.34, cloud.y + cloud.h * 0.35);
+      ctx.lineTo(cloud.x - cloud.w * 0.35, cloud.y + cloud.h * 0.35);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = active ? "#d9ffe9" : failed ? "#ffd6d8" : "#edf5ff";
+      ctx.font = "800 14px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Sigfox Cloud", cloud.x, cloud.y + cloud.h * 0.08);
+      if (active || failed) {
+        ctx.font = "800 18px Inter, system-ui, sans-serif";
+        ctx.fillStyle = active ? "#5ff6a1" : "#ff646b";
+        ctx.fillText(active ? "Decode Success" : "Decode Failed", cloud.x, cloud.y + cloud.h * 0.36);
+      }
+      ctx.restore();
+    }
+
+    function drawSpatialWaves() {
+      const sim = spatial.simulation;
+      if (!sim) return;
+      const ctx = spatial.ctx;
+      for (const wave of sim.waves) {
+        const age = spatial.elapsed - wave.start;
+        if (age < 0) continue;
+        const radius = age * spatial.WAVE_SPEED;
+        const maxRadius = Math.hypot(spatial.width, spatial.height);
+        if (radius > maxRadius) continue;
+        const alpha = clamp(1 - radius / maxRadius, 0, 1);
+        ctx.save();
+        ctx.strokeStyle = hexToRgba(wave.color, 0.72 * alpha);
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = wave.color;
+        ctx.shadowBlur = 18;
+        ctx.beginPath(); ctx.arc(spatial.node.x, spatial.node.y, radius, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = hexToRgba(wave.color, 0.18 * alpha);
+        ctx.lineWidth = 12;
+        ctx.beginPath(); ctx.arc(spatial.node.x, spatial.node.y, radius, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawSpatialLinks() {
+      const ctx = spatial.ctx;
+      for (const station of spatial.stations) {
+        if (station.status !== "success") continue;
+        const progress = station.linkProgress;
+        const x2 = station.x + (spatial.cloud.x - station.x) * progress;
+        const y2 = station.y + (spatial.cloud.y - station.y) * progress;
+        ctx.save();
+        ctx.strokeStyle = "rgba(95, 246, 161, 0.78)";
+        ctx.lineWidth = 1.6;
+        ctx.shadowColor = "#5ff6a1";
+        ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.moveTo(station.x, station.y); ctx.lineTo(x2, y2); ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+          const phase = (spatial.elapsed * 1.8 + i / 4) % 1;
+          if (phase > progress) continue;
+          const px = station.x + (spatial.cloud.x - station.x) * phase;
+          const py = station.y + (spatial.cloud.y - station.y) * phase;
+          ctx.fillStyle = "rgba(209, 255, 230, 0.95)";
+          ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawSpatialStations() {
+      const ctx = spatial.ctx;
+      for (const station of spatial.stations) {
+        const isSuccess = station.status === "success";
+        const isMiss = station.status === "miss";
+        const isPending = station.status === "pending";
+        const color = isSuccess ? "#5ff6a1" : isMiss ? "#ff646b" : isPending ? "#ffd166" : "#89b4fa";
+        const r = 15 + station.pulse * 6;
+        ctx.save();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = isSuccess || isMiss ? 20 : 10;
+        ctx.fillStyle = isSuccess ? "rgba(95, 246, 161, 0.2)" : isMiss ? "rgba(255, 100, 107, 0.18)" : "rgba(137, 180, 250, 0.13)";
+        ctx.strokeStyle = hexToRgba(color, 0.86);
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(station.x, station.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = color;
+        ctx.fillRect(station.x - 8, station.y - 2, 16, 4);
+        ctx.fillRect(station.x - 2, station.y - 15, 4, 27);
+        ctx.fillStyle = "#dce7f7";
+        ctx.font = "700 11px Inter, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`BS-${station.id}`, station.x, station.y + 32);
+        if (isSuccess || isMiss) {
+          ctx.font = "800 10px Inter, system-ui, sans-serif";
+          ctx.fillStyle = isSuccess ? "#5ff6a1" : "#ff646b";
+          ctx.fillText(isSuccess ? `RX R${station.hitReplica + 1}` : "MISS", station.x, station.y + 47);
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawSpatialNode() {
+      const ctx = spatial.ctx;
+      ctx.save();
+      ctx.shadowColor = "#89b4fa";
+      ctx.shadowBlur = 26;
+      ctx.fillStyle = "rgba(137, 180, 250, 0.16)";
+      ctx.strokeStyle = "rgba(184, 214, 255, 0.88)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(spatial.node.x, spatial.node.y, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#b8d6ff";
+      ctx.beginPath(); ctx.arc(spatial.node.x, spatial.node.y, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#edf5ff";
+      ctx.font = "800 13px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Terminal Node", spatial.node.x, spatial.node.y + 44);
+      ctx.restore();
+    }
+
+    function drawSpatial() {
+      drawSpatialBackground();
+      drawSpatialLinks();
+      drawSpatialCloud();
+      drawSpatialWaves();
+      drawSpatialStations();
+      drawSpatialNode();
+    }
+
+    document.getElementById("simulateBtn").addEventListener("click", simulateSpatialTransmission);
+    stationSlider.addEventListener("input", () => { updateSpatialMetrics(); layoutSpatialTopology(); spatial.simulation = null; });
+    prxSlider.addEventListener("input", () => { updateSpatialMetrics(); spatial.simulation = null; });
+
+    function resizeAllCanvas() {
+      fitCanvas(unb.canvas, unb);
+      fitCanvas(spatial.canvas, spatial);
+      layoutSpatialTopology();
+    }
+
+    window.addEventListener("resize", resizeAllCanvas);
+
+    function animate(timestamp) {
+      const dt = Math.min(0.05, (timestamp - spatial.lastTimestamp) / 1000);
+      spatial.lastTimestamp = timestamp;
+      spatial.elapsed += dt;
+      updateSpatialSimulation(dt);
+      drawUnb();
+      drawSpatial();
+      requestAnimationFrame(animate);
+    }
+
+    updateSpatialMetrics();
+    resizeAllCanvas();
+    setTimeout(() => { injectCWJammer(); injectWidebandBurst(); }, 700);
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
